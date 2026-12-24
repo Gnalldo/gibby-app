@@ -43,8 +43,8 @@ export function parseArgs({
   const program = new Command()
 
   program
-    .name('freebuff')
-    .description('Freebuff - Free AI coding assistant')
+    .name('gibby')
+    .description('Gibby - Free AI coding assistant')
     .version(version, '-v, --version', 'Print the CLI version')
     .option(
       '--continue [conversation-id]',
