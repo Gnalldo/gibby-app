@@ -242,9 +242,10 @@ export const Chat = ({
     moveQueuedMessage,
   } = useChatRuntime()
   const freebuffPickerOpen = useFreebuffChatStore((s) => s.pickerOpen)
+  const gibbyPickerOpen = useFreebuffChatStore((s) => s.gibbyPickerOpen)
   const freebuffAdmission = useFreebuffChatStore((s) => s.admission)
   const freebuffControlsOpen =
-    freebuffPickerOpen || freebuffAdmission !== null
+    freebuffPickerOpen || gibbyPickerOpen || freebuffAdmission !== null
   const hasSelectedByokConnection = useByokSelectionStore(
     (state) => state.selected !== undefined,
   )

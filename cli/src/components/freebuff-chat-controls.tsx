@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react'
 
 import { Button } from './button'
 import { FreebuffModelSelector } from './freebuff-model-selector'
+import { GibbyModelSelector } from './gibby-model-selector'
 import { useTheme } from '../hooks/use-theme'
 import { useTerminalDimensions } from '../hooks/use-terminal-dimensions'
 import {
@@ -23,8 +24,12 @@ import {
   openFreebuffModelPicker,
   selectFreebuffChatModel,
   requestFreebuffChatAdmission,
+  closeGibbyModelPicker,
   type ChatAdmission,
 } from '../state/freebuff-chat-store'
+import { setGibbyRouterModel } from '../utils/gibby-router'
+import { useByokSelectionStore } from '../utils/byok'
+import { getSystemMessage } from '../utils/message-history'
 import { captureCliFunnel } from '../utils/cli-product-funnel'
 import { isPlainEnterKey } from '../utils/terminal-enter-detection'
 
@@ -63,6 +68,8 @@ export function FreebuffChatControls() {
   const theme = useTheme()
   const { terminalHeight } = useTerminalDimensions()
   const pickerOpen = useFreebuffChatStore((s) => s.pickerOpen)
+  const gibbyPickerOpen = useFreebuffChatStore((s) => s.gibbyPickerOpen)
+  const byokModel = useByokSelectionStore((s) => s.selected?.model)
   const pickerInitialView = useFreebuffChatStore((s) => s.pickerInitialView)
   const admission = useFreebuffChatStore((s) => s.admission)
   const nextModel = useFreebuffChatStore((s) => s.nextModel)
@@ -100,7 +107,33 @@ export function FreebuffChatControls() {
     })
   }, [admission?.phase, admission?.model])
 
+  const selectGibbyModel = useCallback(async (modelId: string) => {
+    closeGibbyModelPicker()
+    try {
+      const updated = await setGibbyRouterModel(modelId)
+      useChatStore.getState().setMessages((prev) => [
+        ...prev,
+        getSystemMessage(
+          updated
+            ? `Gibby model set to ${updated.model} (heygibson).`
+            : `Could not switch Gibby model to ${modelId}.`,
+        ),
+      ])
+    } catch (error) {
+      useChatStore.getState().setMessages((prev) => [
+        ...prev,
+        getSystemMessage(
+          `Could not switch Gibby model to ${modelId}: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      ])
+    }
+  }, [])
+
   const cancel = useCallback(async () => {
+    if (gibbyPickerOpen) {
+      closeGibbyModelPicker()
+      return
+    }
     if (pickerOpen) {
       captureCliFunnel('model_picker', 'cancelled')
       useFreebuffChatStore.setState({ pickerOpen: false })
@@ -140,25 +173,41 @@ export function FreebuffChatControls() {
       lastEditDueToNav: false,
     })
     useFreebuffChatStore.setState({ admission: null })
-  }, [pickerOpen, clearQueue])
+  }, [pickerOpen, gibbyPickerOpen, clearQueue])
 
   useKeyboard(
     useCallback(
       (key) => {
-        if ((!pickerOpen && key.name === 'escape') || (key.ctrl && key.name === 'c')) {
+        if (
+          (!pickerOpen && !gibbyPickerOpen && key.name === 'escape') ||
+          (key.ctrl && key.name === 'c')
+        ) {
           key.preventDefault?.()
           key.stopPropagation?.()
           void cancel()
-        } else if (!pickerOpen && isPlainEnterKey(key)) {
+        } else if (!pickerOpen && !gibbyPickerOpen && isPlainEnterKey(key)) {
           key.preventDefault?.()
           key.stopPropagation?.()
           enter?.run()
         }
       },
-      [cancel, enter, pickerOpen],
+      [cancel, enter, pickerOpen, gibbyPickerOpen],
     ),
   )
 
+  if (gibbyPickerOpen)
+    return (
+      <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
+        <GibbyModelSelector
+          maxHeight={Math.max(4, Math.floor(terminalHeight * 0.65) - 2)}
+          currentModel={byokModel}
+          onSelect={(selected) => {
+            void selectGibbyModel(selected)
+          }}
+          onCancel={closeGibbyModelPicker}
+        />
+      </box>
+    )
   if (pickerOpen)
     return (
       <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>

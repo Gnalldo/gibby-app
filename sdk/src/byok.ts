@@ -225,9 +225,24 @@ export function normalizeByokBaseUrl(
     throw new Error('Enter a valid provider base URL')
   }
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
+  // Gibby fork: the heygibson router (and other local AI servers) sit on the
+  // home LAN and speak plain HTTP. HTTP stays refused for public hosts.
+  const octets = url.hostname.split('.').map((part) => Number(part))
+  const ipv4 =
+    octets.length === 4 &&
+    octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+  const privateLan =
+    ipv4 &&
+    (octets[0] === 10 ||
+      (octets[0] === 172 && octets[1]! >= 16 && octets[1]! <= 31) ||
+      (octets[0] === 192 && octets[1] === 168) ||
+      (octets[0] === 169 && octets[1] === 254))
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && (loopback || privateLan))
+  ) {
     throw new Error(
-      'Provider endpoints require HTTPS; HTTP is allowed only on loopback',
+      'Provider endpoints require HTTPS; HTTP is allowed only on loopback or a private LAN address',
     )
   }
   if (url.username || url.password || url.search || url.hash) {

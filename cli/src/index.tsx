@@ -56,6 +56,7 @@ import {
 } from './utils/preload-guard'
 import { getCliEnv } from './utils/env'
 import { getConfigDir, tightenConfigDirMode } from './utils/config-dir'
+import { ensureGibbyRouterConnection } from './utils/gibby-router'
 import { isDoctorInvocation, runDoctorCommand } from './doctor'
 import {
   bunExtractionTempDir,
@@ -668,6 +669,9 @@ async function main(): Promise<void> {
   // the keychain overlap already covers real sessions; this await only fires
   // when startup could not get ahead of the keychain read.
   await storedAuthTokenPromise
+  // Gibby fork: the default provider is heygibson on gibson. This creates and
+  // selects that connection when nothing is selected, so no sign-in is needed.
+  await ensureGibbyRouterConnection()
   const renderer = await createCliRenderer({
     backgroundColor: 'transparent',
     exitOnCtrlC: false,

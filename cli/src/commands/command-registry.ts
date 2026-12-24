@@ -2,7 +2,13 @@ import {
   freebuffChatModel,
   openFreebuffModelPicker,
   openFreebuffReasoningPicker,
+  openGibbyModelPicker,
 } from '../state/freebuff-chat-store'
+import {
+  fetchGibbyRouterModels,
+  selectedByokIsGibbyRouter,
+  setGibbyRouterModel,
+} from '../utils/gibby-router'
 import { getFreebuffModelDirectory } from '../state/freebuff-catalog-store'
 import { safeOpen } from '../utils/open-url'
 
@@ -643,11 +649,44 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
     aliases: ['provider'],
     handler: handleByokCommand,
   }),
-  defineCommand({
+  defineCommandWithArgs({
     name: 'model',
-    handler: (params) => {
+    aliases: ['models'],
+    handler: async (params, args) => {
       params.saveToHistory(params.inputValue.trim())
       clearInput(params)
+      // Gibby fork: with heygibson selected, /model lists and switches the
+      // models the router answers. /model <id> picks one without the list.
+      if (await selectedByokIsGibbyRouter()) {
+        const requested = args.trim()
+        if (!requested) {
+          openGibbyModelPicker()
+          return
+        }
+        const models = await fetchGibbyRouterModels()
+        if (
+          models.length > 0 &&
+          !models.some((model) => model.id === requested)
+        ) {
+          params.setMessages((prev) => [
+            ...prev,
+            getSystemMessage(
+              `No model named ${requested} on heygibson. Run /model to see the list.`,
+            ),
+          ])
+          return
+        }
+        const updated = await setGibbyRouterModel(requested)
+        params.setMessages((prev) => [
+          ...prev,
+          getSystemMessage(
+            updated
+              ? `Gibby model set to ${updated.model} (heygibson).`
+              : `Could not switch Gibby model to ${requested}.`,
+          ),
+        ])
+        return
+      }
       openFreebuffModelPicker()
     },
   }),

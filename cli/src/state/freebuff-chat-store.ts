@@ -28,11 +28,13 @@ export type ChatAdmission = {
 /** Choosing a model is a preference. Only submitting a message admits it. */
 export const useFreebuffChatStore = create<{
   pickerOpen: boolean
+  gibbyPickerOpen: boolean
   pickerInitialView: 'model' | 'reasoning'
   nextModel: string | null
   admission: ChatAdmission | null
 }>(() => ({
   pickerOpen: false,
+  gibbyPickerOpen: false,
   pickerInitialView: 'model',
   nextModel: null,
   admission: null,
@@ -58,6 +60,16 @@ export function openFreebuffModelPicker() {
 
 export function openFreebuffReasoningPicker() {
   openFreebuffPicker('reasoning')
+}
+
+/** Gibby fork: the picker that lists the models heygibson answers. */
+export function openGibbyModelPicker() {
+  if (admissionInFlight()) return
+  useFreebuffChatStore.setState({ pickerOpen: false, gibbyPickerOpen: true })
+}
+
+export function closeGibbyModelPicker() {
+  useFreebuffChatStore.setState({ gibbyPickerOpen: false })
 }
 
 export function selectFreebuffChatModel(model: string) {
